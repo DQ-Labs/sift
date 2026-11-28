@@ -190,3 +190,8 @@ body { background: var(--bg); }
 .roll-chip { flex-shrink: 0; min-width: 24px; height: 22px; padding: 0 6px; border: 1px solid #373d49; border-radius: 4px; font: 9px var(--mono); color: #8f99ad; }
 .roll-chip:hover { border-color: #5a6273; color: var(--text); }
 .roll-chip.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+/* Audition in the session tempo and key. */
+.in-key-toggle { flex-shrink: 0; height: 26px; padding: 0 9px; border: 1px solid #373d49; border-radius: 4px; font: 9px var(--mono); letter-spacing: .6px; text-transform: uppercase; color: #8f99ad; }
+.in-key-toggle:hover { border-color: #5a6273; color: var(--text); }
+.in-key-toggle.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }

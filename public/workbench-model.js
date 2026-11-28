@@ -39,6 +39,18 @@ export function candidateContext({ source, settings, variety, tracks }, index) {
   return JSON.stringify([source || '', settings.tempo, settings.sync, settings.key, clampVariety(variety), layers, index]);
 }
 
+// How an audition is matched to the session, for the preview line: the
+// session tempo (with its half- or double-time feel) and the pitch shift.
+export function matchText(plan, settings) {
+  const parts = [];
+  if (Math.abs(plan.rate - 1) > .000001 || plan.octaves) {
+    const feel = tempoFeel(plan.octaves);
+    parts.push(`${settings.tempo} BPM${feel ? ` ${feel}` : ''}`);
+  }
+  if (plan.semitones) parts.push(`${plan.semitones > 0 ? '+' : ''}${plan.semitones} st${plan.outputKey ? ` to ${plan.outputKey}` : ''}`);
+  return parts.length ? `playing at ${parts.join(', ')}` : 'playing as recorded';
+}
+
 // ---- Bar-aligned swaps ------------------------------------------------------
 
 // The cycle is four bars of 4/4, so a bar is a quarter of it.

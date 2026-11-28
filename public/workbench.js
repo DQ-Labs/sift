@@ -11,7 +11,7 @@ import {
 } from './workbench-model.js';
 import {
   drawAll, isMixActive, playMix, prepareCycle, preparedFor, renderExportLayers,
-  restartMixIfActive, restartMixSoon, stopMix, swapLayers, updateGains, warmTracks
+  refreshPreview, restartMixIfActive, restartMixSoon, stopMix, swapLayers, updateGains, warmTracks
 } from './player.js';
 import { renderSets, renderSources, setView } from './collection.js';
 import { updateHandoffStatus } from './handoff.js';
@@ -497,6 +497,7 @@ function bindSessionControls() {
     event.target.value = state.tempo;
     saveWorkspace();
     refreshWorkbenchAudio();
+    refreshPreview();
     await restartMixIfActive();
   };
   $('#sync').onchange = async event => {
@@ -504,6 +505,7 @@ function bindSessionControls() {
     saveWorkspace();
     renderHarmonyStatus();
     refreshWorkbenchAudio();
+    refreshPreview();
     await restartMixIfActive();
   };
   $('#sessionKey').onchange = async event => {
@@ -512,6 +514,7 @@ function bindSessionControls() {
     state.key = event.target.value || null;
     renderTracks();
     saveWorkspace();
+    refreshPreview();
     if (wasPlaying) await playMix();
   };
   $('#variety').oninput = event => {

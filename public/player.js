@@ -1,13 +1,13 @@
 // Audio: decoding, prepared four-bar cycles, sample preview and the mix transport.
 import { api } from './api.js';
-import { pitchPlan, renderPlan } from './harmony.js';
+import { matchedAudition, pitchPlan, renderPlan } from './harmony.js';
 import { defaultTiming, makeCycle, createCycleSource, sessionFrames, cyclePosition } from './timing.js';
 import { audibleTracks } from './export-audio.js';
 import { $, icon, colors, toast, formatTime, metadataSource, displayName } from './ui.js';
 import { state, sampleById, currentSettings } from './state.js';
-import { renderRows } from './collection.js';
+import { favorite, renderRows } from './collection.js';
 import { commitTransportControls } from './workbench.js';
-import { cycleOffset, nextBarTime } from './workbench-model.js';
+import { cycleOffset, matchText, nextBarTime } from './workbench-model.js';
 
 const maxWorkbenchBytes = 100 * 1024 * 1024;
 const maxDecodedBytes = 128 * 1024 * 1024;
@@ -260,20 +260,63 @@ export function warmTracks() {
 }
 
 // ---- Sample preview -------------------------------------------------------
+// With In key on (the default), a sample that needs it is auditioned from a
+// render in the session's tempo and key, the same render the workbench uses.
+// Anything that needs no change, or is too long to render, plays as it is.
 
 export const preview = new Audio();
 preview.preload = 'metadata';
 preview.volume = .75;
 let previewToken = 0;
+// What the preview element is loaded with: the sample and how it was matched.
+let previewSignature = null;
 
-function previewDetail(sample) {
+const inKeyStorage = 'sift.previewInKey';
+let previewInKey = localStorage.getItem(inKeyStorage) !== 'off';
+
+function previewPlan(sample) {
+  return previewInKey ? matchedAudition(sample, currentSettings()) : null;
+}
+
+function previewDetail(sample, plan = previewPlan(sample)) {
   const tempo = sample.bpm ? `${sample.bpm} BPM (${metadataSource(sample.bpmSource)})` : 'Tempo unknown';
-  return `${sample.folder} · ${tempo} · ${sample.key || 'Key unknown'}`;
+  const detail = `${sample.folder} · ${tempo} · ${sample.key || 'Key unknown'}`;
+  return plan ? `${detail} · ${matchText(plan, currentSettings())}` : detail;
 }
 
 export function refreshPreviewMetadata() {
   const sample = sampleById(state.selected);
   if (sample) $('#previewDetail').textContent = previewDetail(sample);
+}
+
+function updateInKeyButton() {
+  const button = $('#previewInKey');
+  button.classList.toggle('active', previewInKey);
+  button.setAttribute('aria-pressed', String(previewInKey));
+}
+
+// Reloads a playing preview after the session tempo, key or In key changed.
+export function refreshPreview() {
+  if (state.selected && !preview.paused) audition(state.selected, { reload: true });
+}
+
+function toggleInKey() {
+  previewInKey = !previewInKey;
+  localStorage.setItem(inKeyStorage, previewInKey ? 'on' : 'off');
+  updateInKeyButton();
+  refreshPreview();
+}
+
+// The URL to audition `sample` from. Falls back to the original file when
+// the render fails, so a sample can always be heard.
+async function previewSource(sample, plan) {
+  if (!plan) return `/audio/${sample.id}`;
+  try {
+    const render = await api('stretch', stretchRequest(sample, currentSettings(), 'now'));
+    return render.url;
+  } catch {
+    return `/audio/${sample.id}`;
+  }
 }
 
 export function updatePreviewControls() {
@@ -293,6 +336,7 @@ export function clearSelection() {
   preview.pause();
   preview.removeAttribute('src');
   state.selected = null;
+  previewSignature = null;
   $('#previewName').textContent = 'Select a sample to listen';
   $('#previewDetail').textContent = 'Click any row to audition it';
   $('#previewTime').textContent = '— / —';
@@ -302,8 +346,10 @@ export function clearSelection() {
   drawPreviewWave();
 }
 
-export async function audition(id) {
-  if (state.selected === id && !preview.paused) {
+// Plays sample `id`, or pauses it when it is already playing. `reload`
+// restarts it with the current matching instead.
+export async function audition(id, { reload = false } = {}) {
+  if (!reload && state.selected === id && !preview.paused) {
     preview.pause();
     updatePreviewControls();
     return;
@@ -312,16 +358,23 @@ export async function audition(id) {
   const sample = sampleById(id);
   if (!sample) return;
   const token = ++previewToken;
-  if (state.selected !== id) {
-    preview.src = `/audio/${id}`;
-    state.selected = id;
-  }
+  const plan = previewPlan(sample);
+  const signature = JSON.stringify([id, plan && currentSettings()]);
+  state.selected = id;
   $('#previewName').textContent = displayName(sample);
-  $('#previewDetail').textContent = previewDetail(sample);
-  $('#previewTime').textContent = `0:00 / ${formatTime(sample.duration)}`;
+  $('#previewDetail').textContent = previewDetail(sample, plan);
+  $('#previewTime').textContent = `0:00 / ${formatTime(plan ? sample.duration / plan.rate : sample.duration)}`;
   $('#addToBench').disabled = false;
   $('#sampleDetails').disabled = false;
   renderRows();
+  if (signature !== previewSignature) {
+    preview.pause();
+    if (plan) $('#previewTime').textContent = 'Matching…';
+    const source = await previewSource(sample, plan);
+    if (token !== previewToken) return;
+    preview.src = source;
+    previewSignature = signature;
+  }
   try {
     await preview.play();
     if (token === previewToken) updatePreviewControls();
@@ -340,6 +393,15 @@ export async function audition(id) {
 }
 
 function bindPreview() {
+  updateInKeyButton();
+  $('#previewInKey').onclick = toggleInKey;
+  $('#previewPlay').onclick = () => {
+    if (state.selected) audition(state.selected);
+    else toast('Select a sample from the collection.');
+  };
+  $('#previewFavorite').onclick = () => {
+    if (state.selected) favorite(state.selected);
+  };
   preview.onended = () => {
     updatePreviewControls();
     drawAll();
