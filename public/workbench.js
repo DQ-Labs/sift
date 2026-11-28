@@ -5,10 +5,13 @@ import { defaultTiming } from './timing.js';
 import { mixScale, encodeWav } from './export-audio.js';
 import { $, icon, escape, colors, toast, saveFile, displayName } from './ui.js';
 import { state, catalog, sampleById, currentSettings, snapshot, applyWorkspace } from './state.js';
-import { candidateContext, findSetByName, layerForSample, tempoFeel, timestampedSetName, varietyLabel } from './workbench-model.js';
+import {
+  candidateContext, changedLayers, findSetByName, forgetInRolls, layerForSample, rememberRoll, restoreRoll,
+  tempoFeel, timestampedSetName, varietyLabel
+} from './workbench-model.js';
 import {
   drawAll, isMixActive, playMix, prepareCycle, preparedFor, renderExportLayers,
-  restartMixIfActive, restartMixSoon, stopMix, updateGains, warmTracks
+  restartMixIfActive, restartMixSoon, stopMix, swapLayers, updateGains, warmTracks
 } from './player.js';
 import { renderSets, renderSources, setView } from './collection.js';
 import { updateHandoffStatus } from './handoff.js';
@@ -118,6 +121,7 @@ export function renderTracks() {
   $('#sync').checked = state.sync;
   $('#sessionKey').value = state.key || '';
   renderVariety();
+  renderRolls();
   addPitchDetails();
   renderHarmonyStatus();
   // Only an empty workbench needs a hint.
@@ -135,10 +139,72 @@ function refreshWorkbenchAudio() {
   schedulePrefetch();
 }
 
+// ---- Roll history -----------------------------------------------------------
+// The last rolls, oldest first, as numbered buttons. Choosing one brings its
+// samples back into the unlocked layers. Kept for this session only.
+
+function rollTitle(roll) {
+  const names = roll.layers.map(layer => {
+    const sample = sampleById(layer.id);
+    return sample ? displayName(sample) : '-';
+  });
+  return names.join(' / ');
+}
+
+function rollButton(roll, position) {
+  const selected = position === state.rollHistory.index;
+  const title = rollTitle(roll);
+  return `<button class="roll-chip ${selected ? 'active' : ''}" data-roll="${position}" aria-pressed="${selected}" aria-label="Roll ${roll.number}: ${escape(title)}" title="${escape(title)}">${roll.number}</button>`;
+}
+
+function renderRolls() {
+  const { rolls } = state.rollHistory;
+  $('#rolls').hidden = rolls.length < 2;
+  $('#rollList').innerHTML = rolls.map(rollButton).join('');
+  $('#rollList .roll-chip.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+// Records the workbench before and after a reroll.
+function recordRoll(before, after) {
+  state.rollHistory = rememberRoll(rememberRoll(state.rollHistory, before), after);
+}
+
+// Moves the workbench to new layers, swapping changed ones in on the next bar
+// when the mix is playing.
+async function changeLayers(next) {
+  const before = state.tracks;
+  state.tracks = next;
+  state.setName = 'Untitled set';
+  renderTracks();
+  saveWorkspace();
+  await swapLayers(changedLayers(before, next));
+}
+
+export async function goToRoll(position) {
+  const roll = state.rollHistory.rolls[position];
+  if (!roll) return;
+  // Note the current layers first, if they are not a roll yet (a sample was
+  // added by hand, say), so going back is never a dead end.
+  state.rollHistory = rememberRoll(state.rollHistory, state.tracks);
+  const target = state.rollHistory.rolls.indexOf(roll);
+  await catalog.hydrate(roll.layers.map(layer => layer.id).filter(Boolean)).catch(() => {});
+  const next = restoreRoll(state.tracks, roll).map(track => track.id && !sampleById(track.id) ? { ...track, id: null } : track);
+  state.rollHistory = { ...state.rollHistory, index: target };
+  await changeLayers(next);
+}
+
+// Steps back (-1) or forward (1) through the roll history.
+export function stepRoll(step) {
+  const { rolls, index } = state.rollHistory;
+  const position = index < 0 ? rolls.length - 1 : index + step;
+  if (position < 0 || position >= rolls.length || position === index) return;
+  goToRoll(position);
+}
+
 // ---- Rerolls and prefetching ----------------------------------------------
 // After the audible layers are ready, Sift picks each unlocked layer's next
 // reroll in the background and renders it. A reroll then swaps in audio that
-// is already prepared, so playback restarts immediately.
+// is already prepared, so the new sound comes in on the next bar.
 
 const candidates = new Map();
 let prefetchTimer;
@@ -237,14 +303,10 @@ export async function reroll(index = null) {
     toast(state.tracks.every(track => track.locked) ? 'Unlock a layer to explore new combinations.' : 'No other matching samples in this source.');
     return;
   }
-  state.tracks = next;
-  state.setName = 'Untitled set';
-  const wasPlaying = isMixActive();
-  stopMix();
-  renderTracks();
-  saveWorkspace();
+  recordRoll(state.tracks, next);
+  const swapped = changeLayers(next);
   if (index !== null) document.querySelector(`[data-track="${index}"] [data-action="reroll"]`)?.focus({ preventScroll: true });
-  if (wasPlaying) await playMix();
+  await swapped;
 }
 
 export const newBatch = () => reroll(null);
@@ -286,6 +348,8 @@ export async function loadSet(set, workspace) {
 // Empties the layers whose sample came from a source that is being removed.
 // Call while those samples are still cached. Returns how many were emptied.
 export function clearLayersFromSource(root) {
+  state.rollHistory = forgetInRolls(state.rollHistory, id => sampleById(id)?.root === root);
+  renderRolls();
   let cleared = 0;
   for (const track of state.tracks) {
     if (sampleById(track.id)?.root !== root) continue;
@@ -462,6 +526,10 @@ export function initWorkbench() {
   $('#tracks').onclick = onTrackClick;
   $('#tracks').oninput = onTrackInput;
   $('#shuffle').onclick = () => newBatch();
+  $('#rollList').onclick = event => {
+    const button = event.target.closest('[data-roll]');
+    if (button) goToRoll(Number(button.dataset.roll));
+  };
   $('#exportMix').onclick = exportMix;
   $('#addToBench').onclick = addSelected;
   $('#saveSet').onclick = () => {

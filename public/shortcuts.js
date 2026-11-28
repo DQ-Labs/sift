@@ -1,7 +1,7 @@
 // Keyboard shortcuts. Inactive while typing or while a dialog is open.
 import { playMix } from './player.js';
 import { focusCollectionSearch, stepSelection } from './collection.js';
-import { newBatch, reroll } from './workbench.js';
+import { newBatch, reroll, stepRoll } from './workbench.js';
 import { state } from './state.js';
 
 const plainKey = event => !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -25,6 +25,9 @@ function onKeyDown(event) {
     event.preventDefault();
     const index = Number(event.key) - 1;
     if (!state.tracks[index]?.locked) reroll(index);
+  } else if ((event.key === '[' || event.key === ']') && plainKey(event)) {
+    event.preventDefault();
+    stepRoll(event.key === '[' ? -1 : 1);
   } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && state.pageItems.length) {
     event.preventDefault();
     stepSelection(event.key === 'ArrowDown' ? 1 : -1);

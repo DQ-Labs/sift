@@ -181,3 +181,12 @@ body { background: var(--bg); }
 
 /* Folder paths in a confirmation have no spaces to break on. */
 #confirmMessage { overflow-wrap: anywhere; }
+
+/* Roll history: numbered rolls under the harmony status. */
+.rolls { display: flex; align-items: center; gap: 10px; padding: 6px 18px; border-bottom: 1px solid #30333a; background: #15181d; }
+.rolls[hidden] { display: none; }
+.rolls-label { flex-shrink: 0; font: 8px var(--mono); letter-spacing: 1.3px; color: var(--muted); }
+.roll-list { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.roll-chip { flex-shrink: 0; min-width: 24px; height: 22px; padding: 0 6px; border: 1px solid #373d49; border-radius: 4px; font: 9px var(--mono); color: #8f99ad; }
+.roll-chip:hover { border-color: #5a6273; color: var(--text); }
+.roll-chip.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
