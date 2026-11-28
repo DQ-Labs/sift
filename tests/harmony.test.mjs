@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseKey, pitchPlan, renderPlan, chooseCombination, varietyPool, clampVariety } from '../public/harmony.js';
+import { parseKey, pitchPlan, renderPlan, chooseCombination, varietyPool, clampVariety, matchedAudition } from '../public/harmony.js';
 import { normalizeWorkspace } from '../public/workspace.js';
 
 test('key matching uses the shortest scale transposition and preserves major/minor', () => {
@@ -91,4 +91,19 @@ test('variety is stored in workspaces, validated strictly and defaults for older
   assert.equal(normalizeWorkspace({tracks:[],variety:1},{strict:true}).variety,1);
   for(const variety of [-.1,1.1,'wild',null,Number.NaN])assert.throws(()=>normalizeWorkspace({tracks:[],variety},{strict:true}),{status:400});
   assert.equal(normalizeWorkspace({tracks:[],variety:3}).variety,1);
+});
+
+test('auditions are matched only when a render would change them and fits its limits', () => {
+  const session = { tempo: 120, sync: true, key: 'E min' };
+  const chords = { id: 'c', type: 'Melodic', bpm: 92, key: 'A min', duration: 10, size: 1e6 };
+  const plan = matchedAudition(chords, session);
+  assert.equal(plan.semitones, -5);
+  assert.ok(Math.abs(plan.rate - 120 / 92) < 1e-9);
+  assert.equal(matchedAudition(chords, { tempo: 92, sync: true, key: 'A min' }), null, 'already in tempo and key');
+  assert.equal(matchedAudition({ ...chords, bpm: null, key: null }, session), null, 'unknown tempo and key play as recorded');
+  assert.equal(matchedAudition({ ...chords, type: 'Drums', bpm: 92 }, { ...session, sync: false }), null, 'drums keep their pitch');
+  assert.equal(matchedAudition({ ...chords, duration: 200 }, session), null, 'too long to render');
+  assert.equal(matchedAudition({ ...chords, duration: undefined }, session), null, 'length not known yet');
+  assert.equal(matchedAudition({ ...chords, size: 101 * 1024 * 1024 }, session), null, 'too large to render');
+  assert.equal(matchedAudition({ ...chords, missing: true }, session), null);
 });

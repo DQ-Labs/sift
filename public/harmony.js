@@ -45,6 +45,19 @@ export function renderPlan(sample, { tempo, sync = true, key = null }) {
   return { ...pitch, rate, octaves, tempoUnknown: sync && !knownTempo, processed: Math.abs(rate - 1) > .000001 || pitch.semitones !== 0 };
 }
 
+// The render plan for auditioning `sample` in the session's tempo and key, or
+// null when it plays as it is: nothing to change, or too long or too large to
+// render (the limits StretchCache.render enforces in lib/media.mjs).
+export const maxRenderBytes = 100 * 1024 * 1024;
+
+export function matchedAudition(sample, settings) {
+  const plan = renderPlan(sample, settings);
+  if (!plan.processed || sample.missing || sample.size > maxRenderBytes) return null;
+  if (plan.rate < .25 || plan.rate > 4) return null;
+  if (!(sample.duration > 0) || sample.duration > 180 || sample.duration / plan.rate > 360) return null;
+  return plan;
+}
+
 // What each octave of half or double time adds to a match's cost: enough to
 // prefer a sample at the session's own tempo, not enough to rule the other out.
 export const octaveCost = 1;

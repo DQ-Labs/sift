@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   candidateContext, changedLayers, cycleOffset, emptyRollHistory, findSetByName, forgetInRolls, layerForSample,
-  nextBarTime, rememberRoll, restoreRoll, rollLimit, timestampedSetName, varietyLabel
+  matchText, nextBarTime, rememberRoll, restoreRoll, rollLimit, timestampedSetName, varietyLabel
 } from '../public/workbench-model.js';
 
 test('variety labels cover the whole range and tolerate bad values', () => {
@@ -134,4 +134,12 @@ test('forgetting samples empties them in every roll and drops empty rolls', () =
   assert.deepEqual(result.rolls[0].layers.map(item => item.id), [null, 'kept']);
   assert.equal(result.index, 0, 'the selected roll stays selected');
   assert.equal(result.count, 3);
+});
+
+test('the preview line says how an audition is matched', () => {
+  const settings = { tempo: 120 };
+  assert.equal(matchText({ rate: 120 / 92, octaves: 0, semitones: -5, outputKey: 'E min' }, settings), 'playing at 120 BPM, -5 st to E min');
+  assert.equal(matchText({ rate: 1, octaves: 0, semitones: 3, outputKey: 'C min' }, settings), 'playing at +3 st to C min');
+  assert.equal(matchText({ rate: 1, octaves: 1, semitones: 0, outputKey: null }, settings), 'playing at 120 BPM half-time');
+  assert.equal(matchText({ rate: 1, octaves: 0, semitones: 0 }, settings), 'playing as recorded');
 });
