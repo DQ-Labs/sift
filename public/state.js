@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { CatalogClient } from './catalog-client.js';
 import { defaultVariety } from './harmony.js';
+import { emptyRollHistory } from './workbench-model.js';
 
 export const catalog = new CatalogClient({ request: api });
 
@@ -34,7 +35,9 @@ export const state = {
   sync: true,
   key: 'A min',
   variety: defaultVariety,
-  setName: 'Untitled set'
+  setName: 'Untitled set',
+  // Earlier rerolls this session, for going back (see workbench-model.js).
+  rollHistory: emptyRollHistory()
 };
 
 export const sampleById = id => catalog.sampleById(id);
@@ -58,6 +61,7 @@ export function referencedIds() {
   const ids = [
     ...state.tracks.map(track => track.id),
     ...state.sets.flatMap(set => set.tracks.map(track => track.id)),
+    ...state.rollHistory.rolls.flatMap(roll => roll.layers.map(layer => layer.id)),
     state.selected
   ];
   return ids.filter(Boolean);

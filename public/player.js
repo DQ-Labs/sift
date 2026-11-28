@@ -7,6 +7,7 @@ import { $, icon, colors, toast, formatTime, metadataSource, displayName } from 
 import { state, sampleById, currentSettings } from './state.js';
 import { renderRows } from './collection.js';
 import { commitTransportControls } from './workbench.js';
+import { cycleOffset, nextBarTime } from './workbench-model.js';
 
 const maxWorkbenchBytes = 100 * 1024 * 1024;
 const maxDecodedBytes = 128 * 1024 * 1024;
@@ -354,8 +355,17 @@ function bindPreview() {
 }
 
 // ---- Mix transport --------------------------------------------------------
+// Each playing layer has a level gain (volume, mute, solo) and a voice: its
+// looping cycle with an envelope of its own. A reroll fades the old voice
+// out and the new one in on a bar line, so the level is never touched and the
+// mix keeps playing.
 
-let mixNodes = [];
+const swapFade = .008;
+const swapLead = .05;
+
+let layers = new Map();
+const voices = new Set();
+const swapTokens = new Map();
 let mixPlaying = false;
 let mixStarting = false;
 let mixToken = 0;
@@ -371,9 +381,115 @@ export function effectiveVolume(track) {
 }
 
 export function updateGains() {
-  for (const { gain, index } of mixNodes) {
-    gain.gain.setTargetAtTime(effectiveVolume(state.tracks[index]) * .6, context.currentTime, .015);
+  for (const [index, layer] of layers) {
+    layer.level.gain.setTargetAtTime(effectiveVolume(state.tracks[index]) * .6, context.currentTime, .015);
   }
+}
+
+function createLayer(ctx, index) {
+  const level = ctx.createGain();
+  level.gain.value = effectiveVolume(state.tracks[index]) * .6;
+  level.connect(ctx.destination);
+  return { level, voice: null, pending: null };
+}
+
+function disconnectQuietly(...nodes) {
+  for (const node of nodes) {
+    try {
+      node.disconnect();
+    } catch {
+      // Already disconnected.
+    }
+  }
+}
+
+// Starts a cycle at `when`, `offset` seconds into it. A voice that replaces
+// another fades in over a few milliseconds to avoid a click.
+function startVoice(ctx, layer, buffer, when, offset, fadeIn) {
+  const source = createCycleSource(ctx, buffer);
+  const envelope = ctx.createGain();
+  if (fadeIn) {
+    envelope.gain.setValueAtTime(0, when);
+    envelope.gain.linearRampToValueAtTime(1, when + swapFade);
+  }
+  source.connect(envelope).connect(layer.level);
+  source.start(when, offset);
+  const voice = { source, envelope };
+  voices.add(voice);
+  source.onended = () => {
+    voices.delete(voice);
+    disconnectQuietly(source, envelope);
+  };
+  return voice;
+}
+
+function fadeOut(voice, when) {
+  voice.envelope.gain.setValueAtTime(1, when);
+  voice.envelope.gain.linearRampToValueAtTime(0, when + swapFade);
+  voice.source.stop(when + swapFade + .005);
+}
+
+// Replaces layer `index`'s sound with `buffer` (or silence) on the next bar
+// line. A swap still waiting for its bar line is replaced instead, at that
+// same bar line, so quick rerolls do not stack up.
+function scheduleSwap(index, buffer) {
+  const ctx = audioContext();
+  let layer = layers.get(index);
+  if (!layer) {
+    if (!buffer) return;
+    layer = createLayer(ctx, index);
+    layers.set(index, layer);
+  }
+  const now = ctx.currentTime;
+  const pending = layer.pending;
+  let when;
+  if (pending && pending.when > now + swapLead) {
+    pending.voice?.source.stop();
+    when = pending.when;
+  } else {
+    when = mixStart + nextBarTime(now - mixStart, mixCycleDuration, swapLead);
+    if (layer.voice) fadeOut(layer.voice, when);
+  }
+  const offset = cycleOffset(when - mixStart, mixCycleDuration);
+  const voice = buffer ? startVoice(ctx, layer, buffer, when, offset, true) : null;
+  layer.voice = voice;
+  layer.pending = { when, voice };
+}
+
+async function swapLayer(index, token, settings) {
+  const swapToken = (swapTokens.get(index) || 0) + 1;
+  swapTokens.set(index, swapToken);
+  const current = () => token === mixToken && swapTokens.get(index) === swapToken;
+  const track = state.tracks[index];
+  let buffer = null;
+  if (track?.id) {
+    try {
+      buffer = (await prepareTrack(track, index, settings))?.buffer || null;
+    } catch (error) {
+      if (current()) toast(error.message);
+    }
+  }
+  if (!current()) return;
+  // A cycle of another length means the tempo changed; the restart that
+  // follows a tempo change picks this layer up.
+  if (buffer && Math.abs(buffer.duration - mixCycleDuration) > 1e-6) return;
+  scheduleSwap(index, buffer);
+}
+
+// Brings the given layers' new sounds in on the next bar while the mix keeps
+// playing. A layer still rendering keeps its old sound until the new one is
+// ready. A mix that is still starting restarts instead; a stopped one stays
+// stopped.
+export async function swapLayers(indices) {
+  if (mixStarting) {
+    stopMix();
+    await playMix();
+    return;
+  }
+  if (!mixPlaying || !indices.length) return;
+  const token = mixToken;
+  const settings = currentSettings();
+  await Promise.all(indices.map(index => swapLayer(index, token, settings)));
 }
 
 function setTransportIdle() {
@@ -391,16 +507,17 @@ export function stopMix() {
   mixToken++;
   mixStarting = false;
   mixPlaying = false;
-  for (const node of mixNodes) {
+  for (const voice of voices) {
     try {
-      node.source.stop();
-      node.source.disconnect();
-      node.gain.disconnect();
+      voice.source.stop();
     } catch {
-      // Already stopped.
+      // Never started.
     }
+    disconnectQuietly(voice.source, voice.envelope);
   }
-  mixNodes = [];
+  voices.clear();
+  for (const layer of layers.values()) disconnectQuietly(layer.level);
+  layers = new Map();
   setTransportIdle();
 }
 
@@ -435,14 +552,11 @@ function metadataNotices(ready, { sync, key }) {
 function startSources(ctx, ready) {
   mixStart = ctx.currentTime + .06;
   mixCycleDuration = ready[0].buffer.duration;
-  mixNodes = ready.map(({ buffer, index }) => {
-    const source = createCycleSource(ctx, buffer);
-    const gain = ctx.createGain();
-    gain.gain.value = effectiveVolume(state.tracks[index]) * .6;
-    source.connect(gain).connect(ctx.destination);
-    source.start(mixStart);
-    return { source, gain, index };
-  });
+  for (const { buffer, index } of ready) {
+    const layer = createLayer(ctx, index);
+    layer.voice = startVoice(ctx, layer, buffer, mixStart, 0, false);
+    layers.set(index, layer);
+  }
 }
 
 export async function playMix() {
@@ -501,8 +615,8 @@ function animation() {
     const clock = cyclePosition(elapsed, Math.round(mixCycleDuration * context.sampleRate), context.sampleRate);
     $('#transportTime').textContent = clockText(clock.seconds);
     $('#transportPosition').textContent = `Bar ${clock.bar} · Beat ${clock.beat}`;
-    for (const node of mixNodes) {
-      const playhead = document.querySelector(`[data-track="${node.index}"] .playhead`);
+    for (const index of layers.keys()) {
+      const playhead = document.querySelector(`[data-track="${index}"] .playhead`);
       if (playhead) playhead.style.left = `${clock.fraction * 100}%`;
     }
   }

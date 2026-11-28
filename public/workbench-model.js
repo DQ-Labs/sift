@@ -1,5 +1,6 @@
 // Pure workbench helpers, kept DOM-free so node --test can cover them.
 import { clampVariety } from './harmony.js';
+import { defaultTiming } from './timing.js';
 
 const varietyNames = ['Safe', 'Close', 'Balanced', 'Adventurous', 'Wild'];
 
@@ -36,6 +37,93 @@ export function findSetByName(sets, name) {
 export function candidateContext({ source, settings, variety, tracks }, index) {
   const layers = tracks.map(track => [track.id, track.type, track.locked]);
   return JSON.stringify([source || '', settings.tempo, settings.sync, settings.key, clampVariety(variety), layers, index]);
+}
+
+// ---- Bar-aligned swaps ------------------------------------------------------
+
+// The cycle is four bars of 4/4, so a bar is a quarter of it.
+const cycleBars = 4;
+
+// Time, measured from the mix start, of the first bar line at least `lead`
+// seconds after `elapsed`. The lead leaves Web Audio time to schedule.
+export function nextBarTime(elapsed, cycleSeconds, lead = .05) {
+  const bar = cycleSeconds / cycleBars;
+  const bars = Math.ceil((Math.max(0, elapsed) + lead) / bar - 1e-9);
+  return bars * bar;
+}
+
+// Where, inside a looping cycle, playback is at `time` after the mix start.
+export function cycleOffset(time, cycleSeconds) {
+  const offset = time % cycleSeconds;
+  // Rounding can leave a value a hair under a full cycle; that is the start.
+  return cycleSeconds - offset < 1e-6 ? 0 : offset;
+}
+
+// The layers whose sample or timing differs between two workbench states.
+export function changedLayers(before, after) {
+  const indices = [];
+  for (let index = 0; index < after.length; index++) {
+    const previous = before[index];
+    const next = after[index];
+    if (!previous || previous.id !== next.id || JSON.stringify(previous.timing) !== JSON.stringify(next.timing)) indices.push(index);
+  }
+  return indices;
+}
+
+// ---- Roll history -------------------------------------------------------------
+// Each roll keeps only what decides which audio a layer plays: its sample,
+// type and timing. Levels, mute, solo and locks stay with the live layers.
+// A history is { rolls: [{ number, layers }], index, count }: `index` is the
+// roll on the workbench (-1 for none) and `count` numbers the next roll, so
+// numbers stay put when the oldest rolls fall off the end.
+
+export const rollLimit = 20;
+
+export const emptyRollHistory = () => ({ rolls: [], index: -1, count: 0 });
+
+const rollLayers = tracks => tracks.map(({ id, type, timing }) => ({
+  id: id ?? null,
+  type,
+  timing: timing ? structuredClone(timing) : defaultTiming()
+}));
+
+const sameLayers = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Adds `tracks` as the newest roll, unless it is the roll already selected
+// or an empty workbench.
+export function rememberRoll(history, tracks, limit = rollLimit) {
+  const layers = rollLayers(tracks);
+  if (!layers.some(layer => layer.id)) return history;
+  const selected = history.rolls[history.index];
+  if (selected && sameLayers(selected.layers, layers)) return history;
+  const count = history.count + 1;
+  const rolls = [...history.rolls, { number: count, layers }].slice(-limit);
+  return { rolls, index: rolls.length - 1, count };
+}
+
+// The workbench after going back to `roll`. Locked layers keep their sample,
+// as they do on a reroll.
+export function restoreRoll(tracks, roll) {
+  return tracks.map((track, index) => {
+    const layer = roll.layers[index];
+    if (!layer || track.locked) return track;
+    return { ...track, id: layer.id, type: layer.type, timing: structuredClone(layer.timing) };
+  });
+}
+
+// Empties the layers whose sample `isGone` in every roll, for example when
+// their source is removed. Rolls left with no sample at all are dropped.
+export function forgetInRolls(history, isGone) {
+  const selected = history.rolls[history.index];
+  const rolls = [];
+  let index = -1;
+  for (const roll of history.rolls) {
+    const layers = roll.layers.map(layer => layer.id && isGone(layer.id) ? { ...layer, id: null } : layer);
+    if (!layers.some(layer => layer.id)) continue;
+    if (roll === selected) index = rolls.length;
+    rolls.push({ ...roll, layers });
+  }
+  return { ...history, rolls, index };
 }
 
 // Places a sample on the workbench: an empty unlocked layer first, then an
