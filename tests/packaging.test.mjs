@@ -11,7 +11,8 @@ const pkg = JSON.parse(await read('package.json'));
 const upstream = JSON.parse(await read('UPSTREAM-SOURCES.json'));
 
 test('package.json carries the app identity and GitHub update feed', () => {
-  assert.equal(pkg.version, '1.0.0-rc.1');
+  assert.equal(pkg.version, '1.0.0-beta.1');
+  assert.doesNotThrow(() => assertReleaseVersion(pkg.version), 'the version must be one the updater can offer');
   assert.equal(pkg.build.appId, 'com.dqlabs.sift');
   assert.equal(pkg.appId, pkg.build.appId);
   assert.equal(pkg.productName, 'Sift');
@@ -77,6 +78,12 @@ test('release assets include the updater metadata and both executables', () => {
   assert.equal(isPrereleaseVersion('0.4.0-alpha.1'), true);
   assert.equal(isPrereleaseVersion('0.4.0'), false);
   assert.throws(() => assertReleaseVersion('0.4.0; rm -rf /'), /Invalid release version/);
+  // electron-updater only moves between alpha, beta and stable; other labels strand installs.
+  assert.doesNotThrow(() => assertReleaseVersion('1.0.0-beta.2'));
+  assert.doesNotThrow(() => assertReleaseVersion('1.0.0'));
+  for (const label of ['1.0.0-rc.1', '1.0.0-beta', '1.0.0-preview.1', '1.0.0-alpha.1.2']) {
+    assert.throws(() => assertReleaseVersion(label), /Invalid release version/, label);
+  }
   for (const [name, target] of [['nsis', 'Setup'], ['portable', 'Portable']]) {
     assert.equal(pkg.build[name].artifactName, `Sift-\${version}-${target}-\${arch}.\${ext}`);
   }
