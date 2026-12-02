@@ -18,18 +18,18 @@ CI does not open a visible Electron window, play audio, test native drag-and-dro
 
 ## Publish a version
 
-1. Set the version in `package.json` and update the lockfile:
+1. Set the version in `package.json` and update the lockfile, then change the expected version in `tests/packaging.test.mjs` to match:
 
    ```sh
-   npm version 0.4.0-alpha.2 --no-git-tag-version --ignore-scripts
+   npm version 1.0.1 --no-git-tag-version --ignore-scripts
    ```
 
 2. Merge that change to `main` through a pull request with green CI.
 3. Tag the merge commit with the matching version and push the tag:
 
    ```sh
-   git tag v0.4.0-alpha.2
-   git push origin v0.4.0-alpha.2
+   git tag v1.0.1
+   git push origin v1.0.1
    ```
 
 [`release.yml`](../.github/workflows/release.yml) then:
