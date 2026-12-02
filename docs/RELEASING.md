@@ -44,7 +44,7 @@ CI does not open a visible Electron window, play audio, test native drag-and-dro
    - `STUDIO-SETUP.md`
    - `SHA256SUMS.txt`
 
-Versions with a hyphen (`-alpha.N`, `-beta.N`, `-rc.N`) are published as pre-releases. Release notes are a short standard header followed by GitHub's generated list of merged pull requests; edit the release afterwards to add highlights. The updater shows the start of these notes.
+A version is `X.Y.Z`, `X.Y.Z-alpha.N` or `X.Y.Z-beta.N`; the last two are published as pre-releases. Don't use any other pre-release label, such as `-rc.N`. electron-updater treats it as a separate channel: installed alphas and betas skip it, and an install of it is never offered the stable release. The release workflow and `tests/packaging.test.mjs` reject such versions. Release notes are a short standard header followed by GitHub's generated list of merged pull requests; edit the release afterwards to add highlights. The updater shows the start of these notes.
 
 The workflow uses the built-in `GITHUB_TOKEN` with `contents: write` for the publish job only. No personal access token is needed.
 

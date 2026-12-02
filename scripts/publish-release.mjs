@@ -8,9 +8,10 @@ import { spawnSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sha256File } from './download.mjs';
-import { CHECKSUM_FILE, isPrereleaseVersion, releaseAssetNames } from './release-files.mjs';
+import { CHECKSUM_FILE, assertReleaseVersion, isPrereleaseVersion, releaseAssetNames } from './release-files.mjs';
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
+assertReleaseVersion(version);
 const tag = process.env.GITHUB_REF_NAME;
 if (process.env.GITHUB_REF_TYPE !== 'tag' || tag !== `v${version}`) {
   throw new Error(`Push a tag that matches package.json: expected v${version}, got ${tag || 'no tag'}.`);
