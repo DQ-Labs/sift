@@ -38,7 +38,19 @@ The **Help** menu shows **About** (Sift, Electron, Node.js and FFmpeg versions, 
 
 ## Screenshots
 
-_Screenshots of the workbench, library and stem handoff will be added here._
+The workbench: four tempo- and key-matched layers, each with its own reroll, lock, mute, solo and level.
+
+![The workbench with drums, bass, melodic and texture layers matched to 92 BPM in A minor](docs/screenshots/workbench.png)
+
+The collection: search, filter by sound type and tempo, and audition any sample.
+
+![The collection list with waveforms, sound types, tempo and key](docs/screenshots/library.png)
+
+Send to DAW: four-bar WAV stems, ready to drop into FL Studio's Playlist.
+
+![The Send to DAW dialog listing four prepared WAV stems](docs/screenshots/handoff.png)
+
+_Screenshots show the built-in demo collection._
 
 ## Where things are stored
 
@@ -86,7 +98,7 @@ npm run test:packaged    # full packaged checks on desktop Windows
 | `tests/` | `node --test` suites |
 | `.github/workflows/` | CI (Linux tests, Windows build) and tagged releases |
 
-Every pull request runs the Linux test suite and builds and smoke-tests the Windows package; see [Releasing](docs/RELEASING.md) for how versions are published. The roadmap is [SIFT_PLAN.md](SIFT_PLAN.md).
+Every pull request runs the Linux test suite and builds and smoke-tests the Windows package; see [Releasing](docs/RELEASING.md) for how versions are published. The release checklist and ideas list are in [SIFT_PLAN.md](SIFT_PLAN.md).
 
 Keep `data/`, `sounds/`, `test-output/`, logs and credentials out of commits; they can contain local paths and personal audio.
 

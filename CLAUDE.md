@@ -2,7 +2,7 @@
 
 Local sample-discovery workbench for Windows. It indexes audio on the user's drives, estimates tempo and key, and assembles four-layer, tempo- and key-matched song starters that can be exported or dragged into a DAW (FL Studio is the target). Inspired by Aria Labs' Upcycle; never copy its code, assets or copy text.
 
-The active roadmap is [SIFT_PLAN.md](SIFT_PLAN.md). Its workstreams have strict file ownership; stay inside yours.
+[SIFT_PLAN.md](SIFT_PLAN.md) holds the standing decisions, the release checklist and the ideas list.
 
 ## Layout
 
