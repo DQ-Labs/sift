@@ -15,9 +15,9 @@ The October 2026 fix-and-improve plan (workstreams W1 to W4) is done; it is in t
 - [x] Studio test of the `main` CI build with seamless reroll (#14) and the In key preview (#15)
 - [x] Drop the Playwright UI test; this plan reduced to a checklist; README screenshots
 - [x] `v1.0.0-rc.1` published, then withdrawn: the updater skips `-rc` labels (see [Releasing](docs/RELEASING.md))
-- [ ] Tag `v1.0.0-beta.1` and let the release workflow publish it
-- [ ] An installed `0.4.0-alpha.2` offers the beta, installs it after the restart prompt and keeps the library
-- [ ] Studio check of the beta with FL Studio ([Studio setup](docs/STUDIO-SETUP.md))
+- [x] Tag `v1.0.0-beta.1` and let the release workflow publish it
+- [x] An installed `0.4.0-alpha.2` offers the beta, installs it after the restart prompt and keeps the library
+- [x] Studio check of the beta with FL Studio ([Studio setup](docs/STUDIO-SETUP.md))
 - [ ] Set the version to `1.0.0` and tag `v1.0.0` with no other changes
 - [ ] The installed beta offers 1.0.0 and installs it
 
