@@ -18,8 +18,8 @@ The October 2026 fix-and-improve plan (workstreams W1 to W4) is done; it is in t
 - [x] Tag `v1.0.0-beta.1` and let the release workflow publish it
 - [x] An installed `0.4.0-alpha.2` offers the beta, installs it after the restart prompt and keeps the library
 - [x] Studio check of the beta with FL Studio ([Studio setup](docs/STUDIO-SETUP.md))
-- [ ] Set the version to `1.0.0` and tag `v1.0.0` with no other changes
-- [ ] The installed beta offers 1.0.0 and installs it
+- [x] Set the version to `1.0.0` and tag `v1.0.0` with no other changes
+- [x] The installed beta offers 1.0.0 and installs it
 
 See [Releasing](docs/RELEASING.md) for how to tag and publish.
 
