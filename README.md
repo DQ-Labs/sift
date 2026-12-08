@@ -42,7 +42,7 @@ The workbench: four tempo- and key-matched layers, each with its own reroll, loc
 
 ![The workbench with drums, bass, melodic and texture layers matched to 92 BPM in A minor](docs/screenshots/workbench.png)
 
-The collection: search, filter by sound type and tempo, and audition any sample.
+The collection: search, filter by sound type, tempo and key, and audition any sample.
 
 ![The collection list with waveforms, sound types, tempo and key](docs/screenshots/library.png)
 

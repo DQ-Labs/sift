@@ -1,3 +1,5 @@
+import { parseKey } from '../public/harmony.js';
+
 export function wavFromChannels(channels,rate=44100){
   const frames=channels[0].length,count=channels.length,b=Buffer.alloc(44+frames*count*2);
   b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(count,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*count*2,28);b.writeUInt16LE(count*2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(b.length-44,40);
@@ -26,7 +28,8 @@ export function seededRandom(seed = 1) {
 const nameWords = ['Dust', 'break', 'Kick', 'snare', 'Warm', 'pad', 'Glass', 'keys', 'Low', 'sub', 'Vox', 'chop', 'Tape', 'hiss', 'after', 'Hours', 'room', 'tone'];
 const separators = [' ', '_', '-', ' - ', '(', ')'];
 const sampleTypes = ['Drums', 'Bass', 'Melodic', 'Texture', 'Vocal', 'Other'];
-const sampleKeys = [null, null, 'A min', 'C maj', 'F# min', 'Bb maj'];
+// Spelled with sharps, as normalizeKey() stores them.
+const sampleKeys = [null, null, 'A min', 'C maj', 'F# min', 'A# maj'];
 
 // A deterministic catalogue: `demo` demo samples, then real samples spread
 // over `roots`, with every field the collection filters and sorts on.
@@ -68,13 +71,19 @@ export function syntheticSamples(count, { seed = 1, roots = ['/library/One', '/l
 
 // A copy of sourceSamples() and filteredSamples() from public/app.js, as the
 // reference the server-side query must match.
-export function referenceFilter(samples, favorites, { source = '', view = 'all', q = '', type = '', bpm = '', conflicts = false, sort = 'name' } = {}) {
+export function referenceFilter(samples, favorites, { source = '', view = 'all', q = '', type = '', bpm = '', key = '', conflicts = false, sort = 'name' } = {}) {
   const real = samples.filter(s => !s.demo);
   const fromSource = source === 'demo' ? samples.filter(s => s.demo) : source ? samples.filter(s => s.root === source) : real.length ? real : samples;
   const hasConflict = sample => Object.values(sample.conflicts || {}).some(c => !c.resolved);
   const words = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  // A key and its relative major or minor share a major scale.
+  const majorScale = name => {
+    const parsed = parseKey(name);
+    return parsed ? (parsed.root + (parsed.mode === 'min' ? 3 : 0)) % 12 : null;
+  };
+  const inKey = s => !key || (key === 'unknown' ? !s.key : majorScale(s.key) === majorScale(key));
   return fromSource
-    .filter(s => (!conflicts || hasConflict(s)) && (view !== 'gems' || favorites.includes(s.id)) && (!type || type === s.type)
+    .filter(s => (!conflicts || hasConflict(s)) && (view !== 'gems' || favorites.includes(s.id)) && (!type || type === s.type) && inKey(s)
       && words.every(word => `${s.name} ${s.filename} ${s.folder} ${s.typeHint || ''} ${s.key || ''} ${s.type}`.toLowerCase().includes(word))
       && (!bpm || (bpm === 'unknown' ? !s.bpm : bpm === 'slow' ? s.bpm && s.bpm < 90 : bpm === 'mid' ? s.bpm >= 90 && s.bpm <= 120 : s.bpm > 120)))
     .sort((a, b) => sort === 'bpm' ? (a.bpm || 999) - (b.bpm || 999) : sort === 'duration' ? (a.duration ?? Infinity) - (b.duration ?? Infinity) : a.name.localeCompare(b.name));

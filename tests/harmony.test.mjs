@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseKey, pitchPlan, renderPlan, chooseCombination, varietyPool, clampVariety, matchedAudition } from '../public/harmony.js';
+import { parseKey, sameScaleKeys, pitchPlan, renderPlan, chooseCombination, varietyPool, clampVariety, matchedAudition } from '../public/harmony.js';
 import { normalizeWorkspace } from '../public/workspace.js';
 
 test('key matching uses the shortest scale transposition and preserves major/minor', () => {
@@ -106,4 +106,11 @@ test('auditions are matched only when a render would change them and fits its li
   assert.equal(matchedAudition({ ...chords, duration: undefined }, session), null, 'length not known yet');
   assert.equal(matchedAudition({ ...chords, size: 101 * 1024 * 1024 }, session), null, 'too large to render');
   assert.equal(matchedAudition({ ...chords, missing: true }, session), null);
+});
+
+test('a key shares its notes with its relative major or minor', () => {
+  assert.deepEqual(sameScaleKeys('A min'), ['A min', 'C maj']);
+  assert.deepEqual(sameScaleKeys('Eb maj'), ['D# maj', 'C min']);
+  assert.deepEqual(sameScaleKeys('C# min'), ['C# min', 'E maj']);
+  assert.deepEqual(sameScaleKeys('not a key'), []);
 });

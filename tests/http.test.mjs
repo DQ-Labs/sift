@@ -37,11 +37,14 @@ test('the static route serves plain public files and nothing else', () => {
 
 test('sample query strings are validated with the collection defaults', () => {
   const parse = query => sampleQuery(new URLSearchParams(query));
-  assert.deepEqual(parse(''), { source: '', view: 'all', q: '', type: '', bpm: '', conflicts: false, sort: 'name', page: 0, pageSize: 50 });
-  assert.deepEqual(parse('source=demo&view=gems&q=dust&type=Bass&bpm=slow&conflicts=1&sort=bpm&page=3&pageSize=500'), {
-    source: 'demo', view: 'gems', q: 'dust', type: 'Bass', bpm: 'slow', conflicts: true, sort: 'bpm', page: 3, pageSize: 500
+  assert.deepEqual(parse(''), { source: '', view: 'all', q: '', type: '', bpm: '', key: '', conflicts: false, sort: 'name', page: 0, pageSize: 50 });
+  assert.deepEqual(parse('source=demo&view=gems&q=dust&type=Bass&bpm=slow&key=A+min&conflicts=1&sort=bpm&page=3&pageSize=500'), {
+    source: 'demo', view: 'gems', q: 'dust', type: 'Bass', bpm: 'slow', key: 'A min', conflicts: true, sort: 'bpm', page: 3, pageSize: 500
   });
-  for (const invalid of ['view=discover', 'type=Piano', 'bpm=quick', 'sort=random', 'page=-1', 'page=1.5', 'pageSize=0', 'pageSize=501', 'conflicts=yes', `q=${'a'.repeat(501)}`]) {
+  // Keys are spelled with sharps, as the catalogue stores them.
+  assert.equal(parse('key=Bb+maj').key, 'A# maj');
+  assert.equal(parse('key=unknown').key, 'unknown');
+  for (const invalid of ['view=discover', 'type=Piano', 'bpm=quick', 'key=H+min', 'key=A+minor', 'key=amin', 'sort=random', 'page=-1', 'page=1.5', 'pageSize=0', 'pageSize=501', 'conflicts=yes', `q=${'a'.repeat(501)}`]) {
     assert.throws(() => parse(invalid), { status: 400 }, invalid);
   }
 });

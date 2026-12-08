@@ -15,6 +15,7 @@ export function queryString(query) {
   if (query.q?.trim()) params.set('q', query.q.trim());
   if (query.type) params.set('type', query.type);
   if (query.bpm) params.set('bpm', query.bpm);
+  if (query.key) params.set('key', query.key);
   if (query.conflicts) params.set('conflicts', '1');
   params.set('sort', query.sort || 'name');
   params.set('page', String(query.page || 0));

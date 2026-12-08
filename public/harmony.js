@@ -10,6 +10,17 @@ export function parseKey(value) {
   return { root, mode: match[3], name: `${noteNames[root]} ${match[3]}` };
 }
 
+// A key and its relative major or minor, spelled as the catalogue stores
+// keys: the keys whose samples play in `value` without transposing.
+export function sameScaleKeys(value) {
+  const key = parseKey(value);
+  if (!key) return [];
+  const relative = key.mode === 'min'
+    ? `${noteNames[mod12(key.root + 3)]} maj`
+    : `${noteNames[mod12(key.root - 3)]} min`;
+  return [key.name, relative];
+}
+
 // Relative major/minor share a diatonic scale. Transposition preserves mode;
 // it does not turn major chords into minor chords or guarantee chord agreement.
 export function pitchPlan(sample, key) {

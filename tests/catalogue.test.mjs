@@ -239,6 +239,11 @@ test('sample queries match filteredSamples() for every filter, sort and source',
     { bpm: 'mid', sort: 'duration' },
     { bpm: 'fast', sort: 'bpm' },
     { bpm: 'unknown' },
+    { key: 'A min' },
+    { key: 'G min' },
+    { key: 'C maj', type: 'Bass', sort: 'bpm' },
+    { key: 'unknown', bpm: 'mid' },
+    { key: 'D maj' },
     { conflicts: true },
     { conflicts: true, view: 'gems', source: '/library/One' },
     { sort: 'bpm' },
@@ -253,6 +258,14 @@ test('sample queries match filteredSamples() for every filter, sort and source',
     for (let page = 0; page * 500 < Math.max(1, result.total); page++) all.push(...catalogue.query({ ...filter, pageSize: 500, page }).items.map(s => s.id));
     assert.deepEqual(all, expected, JSON.stringify(filter));
   }
+  catalogue.close();
+});
+
+test('a key filter finds the key and its relative major or minor', async () => {
+  const { catalogue } = await syntheticCatalogue();
+  const keys = new Set(catalogue.query({ key: 'C maj', pageSize: 500 }).items.map(s => s.key));
+  assert.deepEqual([...keys].sort(), ['A min', 'C maj']);
+  assert.ok(catalogue.query({ key: 'unknown', pageSize: 500 }).items.every(s => !s.key));
   catalogue.close();
 });
 

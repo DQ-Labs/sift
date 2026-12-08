@@ -34,6 +34,7 @@ const libraryHandler = counts => () => ({ counts, favorites: [], folders: [], se
 test('queries are sent as the samples route expects them', () => {
   assert.equal(queryString({ source: null, q: ' hat ', conflicts: true, page: 3 }), 'source=&view=all&q=hat&conflicts=1&sort=name&page=3&pageSize=50');
   assert.equal(queryString({ source: 'D:\\Samples', view: 'gems', type: 'Drums', bpm: 'slow', sort: 'bpm', pageSize: 20 }), 'source=D%3A%5CSamples&view=gems&type=Drums&bpm=slow&sort=bpm&page=0&pageSize=20');
+  assert.equal(queryString({ key: 'F# min' }), 'source=&view=all&key=F%23+min&sort=name&page=0&pageSize=50');
 });
 
 test('the client keeps only a bounded cache and preserves decoded waveforms', async () => {
