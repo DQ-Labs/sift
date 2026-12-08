@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { pageSize } from './catalog-client.js';
 import { normalizeWorkspace } from './workspace.js';
+import { noteNames, sameScaleKeys } from './harmony.js';
 import { $, icon, escape, colors, toast, formatTime, metadataSource, displayName, plural } from './ui.js';
 import { state, catalog, sampleById } from './state.js';
 import { audition, drawAll, preview, updatePreviewControls } from './player.js';
@@ -62,6 +63,7 @@ export function currentQuery() {
     q: state.query,
     type: state.type,
     bpm: state.bpm,
+    key: state.keyFilter,
     conflicts: state.conflictsOnly,
     sort: state.sort,
     page: state.page,
@@ -323,6 +325,18 @@ function resetPageAndLoad() {
 
 let searchTimer;
 
+// One option per scale, such as "C maj / A min": the key filter finds a key
+// and its relative major or minor together.
+function addScaleOptions(select) {
+  for (const root of noteNames) {
+    const [major, minor] = sameScaleKeys(`${root} maj`);
+    const option = document.createElement('option');
+    option.value = major;
+    option.textContent = `${major} / ${minor}`;
+    select.append(option);
+  }
+}
+
 export function initCollection() {
   $('#navigation').addEventListener('click', event => {
     const button = event.target.closest('[data-view]');
@@ -347,7 +361,8 @@ export function initCollection() {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(resetPageAndLoad, 150);
   };
-  for (const [id, property] of [['typeFilter', 'type'], ['bpmFilter', 'bpm'], ['sort', 'sort']]) {
+  addScaleOptions($('#keyFilter'));
+  for (const [id, property] of [['typeFilter', 'type'], ['bpmFilter', 'bpm'], ['keyFilter', 'keyFilter'], ['sort', 'sort']]) {
     $(`#${id}`).onchange = event => {
       state[property] = event.target.value;
       resetPageAndLoad();

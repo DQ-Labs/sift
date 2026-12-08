@@ -23,6 +23,8 @@ export const state = {
   query: '',
   type: '',
   bpm: '',
+  // The collection's key filter; `key` below is the session key.
+  keyFilter: '',
   sort: 'name',
   page: 0,
   conflictsOnly: false,

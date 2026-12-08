@@ -427,6 +427,12 @@ test('the catalogue query API pages, filters, hydrates and combines on the serve
   assert.deepEqual(page.items.map(s => s.bpm), [128]);
   page = await getJson('/api/samples?bpm=slow&sort=bpm');
   assert.deepEqual(page.items.map(s => s.bpm), [70]);
+  // The A minor bass shares its notes with C major.
+  page = await getJson('/api/samples?key=C+maj');
+  assert.deepEqual(page.items.map(s => s.filename), ['sub_bass_70bpm_Amin.wav']);
+  page = await getJson('/api/samples?key=unknown');
+  assert.deepEqual(page.items.map(s => s.filename), ['empty.wav', 'kick_loop_128bpm.wav']);
+  assert.equal((await get('/api/samples?key=Z+min')).status, 400);
   page = await getJson('/api/samples?view=gems');
   assert.equal(page.total, 0);
   const kick = (await getJson('/api/samples?q=kick')).items[0];
