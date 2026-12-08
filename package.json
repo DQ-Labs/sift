@@ -1,7 +1,7 @@
 {
   "name": "sift",
   "productName": "Sift",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Local sample discovery and four-layer song-starter workbench for Windows",
   "appId": "com.dqlabs.sift",
   "author": {
