@@ -11,7 +11,7 @@ const pkg = JSON.parse(await read('package.json'));
 const upstream = JSON.parse(await read('UPSTREAM-SOURCES.json'));
 
 test('package.json carries the app identity and GitHub update feed', () => {
-  assert.equal(pkg.version, '1.0.0');
+  assert.equal(pkg.version, '1.1.0');
   assert.doesNotThrow(() => assertReleaseVersion(pkg.version), 'the version must be one the updater can offer');
   assert.equal(pkg.build.appId, 'com.dqlabs.sift');
   assert.equal(pkg.appId, pkg.build.appId);
