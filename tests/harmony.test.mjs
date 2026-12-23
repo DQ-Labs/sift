@@ -84,6 +84,31 @@ test('variety narrows or widens the weighted pool while 0.5 keeps the original b
   }
 });
 
+test('rerolls skip sounds heard lately without leaving the variety band', () => {
+  const settings = { tempo: 120, key: 'A min' };
+  // One semitone costs .7, so these cost 0, .7, 1.4, 2.1 and 2.8.
+  const pool = ['A min', 'G# min', 'G min', 'F# min', 'F min'].map((key, i) => ({ id: `b${i}`, type: 'Bass', bpm: 120, key, size: 1, duration: 8, loopBars: null }));
+  const roll = (count, variety) => {
+    let track = { type: 'Bass', id: null };
+    const heard = [];
+    for (let n = 0; n < count; n++) {
+      [track] = chooseCombination([track], pool, { ...settings, variety, recent: [...heard].reverse() }, 0, () => 0);
+      heard.push(track.id);
+    }
+    return heard;
+  };
+  assert.deepEqual(roll(3, 0), ['b0', 'b1', 'b2'], 'Safe works outwards from the closest match');
+  for (const variety of [0, .5]) {
+    const heard = roll(12, variety);
+    // The band starts at the best sound other than the current one, so with
+    // b0 playing it reaches b3 (.7 + 2) but never b4.
+    assert.deepEqual([...new Set(heard)].sort(), ['b0', 'b1', 'b2', 'b3'], 'never past the Balanced band');
+    heard.slice(2).forEach((id, n) => assert.notEqual(id, heard[n], 'never straight back to the sound before'));
+  }
+  assert.equal(new Set(roll(5, 1)).size, 5, 'Wild hears everything in reach before repeating');
+  assert.equal(chooseCombination([{ type: 'Bass' }], [pool[0]], { ...settings, recent: ['b0'] }, 0)[0].id, 'b0', 'a lone match is still used');
+});
+
 test('variety is stored in workspaces, validated strictly and defaults for older sets', () => {
   assert.equal(normalizeWorkspace(null).variety,.5);
   assert.equal(normalizeWorkspace({tracks:[]}).variety,.5);

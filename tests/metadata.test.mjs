@@ -25,6 +25,10 @@ test('bare numbers remain weak hints and analysis fills missing metadata',()=>{
   sample.overrides={bpm:110};assert.equal(effectiveMetadata(sample).bpmSource,'manual');delete sample.overrides;
   sample.filename='untitled.wav';assert.equal(effectiveMetadata(sample).bpm,null);
 });
+test('a word that only looks like a key leaves the key to the analysis',()=>{
+  const sample={filename:'Where I Am.wav',analysis:{status:'done',bpm:null,key:'G maj'}};
+  const m=effectiveMetadata(sample);assert.equal(m.key,'G maj');assert.equal(m.keySource,'analysis');assert.deepEqual(m.conflicts,{});
+});
 test('folder inference is bounded, nearest-first, and specific filename roles win',()=>{
   const root=path.resolve('Melody Loops'),make=(name,dirs=[])=>({root,path:path.join(root,...dirs,name),filename:name});
   assert.deepEqual(classification(make('Americano - 143 BPM A# Min.wav')), {type:'Melodic',typeSource:'folder',typeHint:'Melody Loops'});

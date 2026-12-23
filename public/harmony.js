@@ -148,6 +148,29 @@ export function varietyPool(variety) {
   return { band: 2 * 6 ** spread, temperature: 3 ** spread };
 }
 
+// How far above the best match a sound not heard lately may score. Balanced
+// and Wild stay inside their own band. Safe has a narrow one, so once its
+// closest matches have been heard it works outwards, never past Balanced.
+const freshReach = band => Math.max(band, varietyPool(defaultVariety).band);
+
+// Leaves out the sounds in `recent` (sample IDs, newest first), so rerolls move
+// on instead of circling the same few. When every close match has been heard,
+// the older half of them is forgotten, and so on until something is left.
+function withoutRecent(ranked, recent, band) {
+  const limit = ranked[0].cost + freshReach(band);
+  const close = ranked.filter(item => item.cost <= limit);
+  const closeIds = new Set(close.map(item => item.sample.id));
+  let heard = recent.filter(id => closeIds.has(id));
+  while (heard.length) {
+    const skipped = new Set(heard);
+    const fresh = close.filter(item => !skipped.has(item.sample.id));
+    if (fresh.length) return fresh;
+    heard = heard.slice(0, Math.floor(heard.length / 2));
+  }
+  return ranked;
+}
+
+// `settings.recent` lists the samples heard lately, newest first.
 export function chooseCombination(tracks, samples, settings, index = null, random = Math.random) {
   const { band, temperature } = varietyPool(settings.variety);
   const retained = (track, i) => track.locked || (index !== null && index !== i);
@@ -167,8 +190,9 @@ export function chooseCombination(tracks, samples, settings, index = null, rando
       return { ...track };
     }
     // Keep variety within a nearby quality band, excluding severe mismatches.
-    const best = ranked.filter(item => item.cost <= ranked[0].cost + band);
-    const weights = best.map(item => Math.exp((ranked[0].cost - item.cost) / temperature));
+    const fresh = withoutRecent(ranked, settings.recent ?? [], band);
+    const best = fresh.filter(item => item.cost <= fresh[0].cost + band);
+    const weights = best.map(item => Math.exp((fresh[0].cost - item.cost) / temperature));
     let draw = Math.max(0, Math.min(.999999, random())) * weights.reduce((sum, weight) => sum + weight, 0);
     const selected = best.find((item, n) => (draw -= weights[n]) < 0)?.sample || best.at(-1).sample;
     occupied.add(selected.id);

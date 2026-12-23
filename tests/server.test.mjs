@@ -464,12 +464,15 @@ test('the catalogue query API pages, filters, hydrates and combines on the serve
   assert.equal(rerolled[1].id, combination[1].id);
   assert.notEqual(rerolled[2].id, combination[2].id);
   assert.equal(rerolled[3].id, combination[3].id);
+  const recent = [rerolled[2].id];
+  response = await post('/api/combination', { source: 'demo', tracks: locked, tempo: 92, sync: true, key: 'A min', index: 2, recent });
+  assert.ok(![combination[2].id, ...recent].includes((await response.json()).tracks[2].id), 'recent sounds are skipped');
   response = await post('/api/combination', { source: '', tracks, tempo: 128 });
   const real = (await response.json()).tracks;
   assert.ok(real.every(track => !demoById.has(track.id)));
   const empty = (await getJson('/api/samples?q=empty')).items[0];
   assert.ok(!real.some(track => track.id === empty.id), 'invalid files are never combined');
-  for (const invalid of [{ tracks, index: 7 }, { tracks, variety: 'wild' }, { tracks: 'none' }, { tracks, source: 3 }, { tracks, tempo: 999 }]) {
+  for (const invalid of [{ tracks, index: 7 }, { tracks, variety: 'wild' }, { tracks: 'none' }, { tracks, source: 3 }, { tracks, tempo: 999 }, { tracks, recent: 'x' }, { tracks, recent: [1] }, { tracks, recent: Array(201).fill('x') }]) {
     assert.equal((await post('/api/combination', invalid)).status, 400, JSON.stringify(invalid));
   }
 
