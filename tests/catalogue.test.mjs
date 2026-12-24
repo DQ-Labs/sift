@@ -261,6 +261,26 @@ test('sample queries match filteredSamples() for every filter, sort and source',
   catalogue.close();
 });
 
+test('search finds a word however its parts are spaced or joined', async () => {
+  const { catalogue } = await openCatalogue(await temporary());
+  const names = ['Drum Loop A', 'Drum_Loop_B', 'Drum-Loop-C', 'DrumLoopD', 'Kick 01', 'Kick01', 'Club Assets', 'Pad (Wide) 02'];
+  const template = syntheticSamples(names.length);
+  catalogue.putMany(names.map((name, i) => ({
+    ...template[i], name, filename: `${name}.wav`, folder: 'Pack', root: '/library/Pack', typeHint: '', type: 'Other', key: i === 6 ? 'C maj' : null, demo: false
+  })));
+  const found = q => catalogue.query({ q }).items.map(sample => sample.name).sort();
+  const drumLoops = ['Drum Loop A', 'Drum-Loop-C', 'DrumLoopD', 'Drum_Loop_B'].sort();
+  for (const q of ['DrumLoop', 'drumloop', 'Drum Loop', 'drum-loop', 'Drum_Loop']) assert.deepEqual(found(q), drumLoops, q);
+  for (const q of ['Kick01', 'Kick 01', 'kick-01']) assert.deepEqual(found(q), ['Kick 01', 'Kick01'], q);
+  // Punctuation in the search is matched as typed, never read as a pattern.
+  assert.deepEqual(found('pad(wide)'), ['Pad (Wide) 02']);
+  assert.deepEqual(found('d.*p'), []);
+  // Not in the middle of a word, and not from a short key name.
+  assert.deepEqual(found('bass'), []);
+  assert.deepEqual(found('cm'), []);
+  catalogue.close();
+});
+
 test('a key filter finds the key and its relative major or minor', async () => {
   const { catalogue } = await syntheticCatalogue();
   const keys = new Set(catalogue.query({ key: 'C maj', pageSize: 500 }).items.map(s => s.key));
