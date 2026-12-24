@@ -229,6 +229,8 @@ test('sample queries match filteredSamples() for every filter, sort and source',
     { source: '/library/None' },
     { view: 'gems' },
     { q: 'dust' },
+    { q: 'dust', sort: 'bpm' },
+    { q: 'warm', sort: 'duration', source: '/library/One' },
     { q: '  KICK   break ' },
     { q: 'a min' },
     { q: 'pack' },
@@ -278,6 +280,11 @@ test('search finds a word however its parts are spaced or joined', async () => {
   // Not in the middle of a word, and not from a short key name.
   assert.deepEqual(found('bass'), []);
   assert.deepEqual(found('cm'), []);
+  // A page past the end becomes the last page.
+  const last = catalogue.query({ q: 'DrumLoop', pageSize: 3, page: 9 });
+  assert.equal(last.total, 4);
+  assert.equal(last.page, 1);
+  assert.equal(last.items.length, 1);
   catalogue.close();
 });
 
@@ -444,8 +451,11 @@ function queryPlans(catalogue, filter) {
     delete catalogue.statement;
   }
   const plan = sql => catalogue.db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all().map(row => row.detail).join(' | ');
-  const find = pattern => plan(prepared.find(sql => pattern.test(sql)));
-  return { count: find(/^SELECT count/), page: find(/^SELECT seq FROM samples/) };
+  const find = pattern => {
+    const sql = prepared.find(sql => pattern.test(sql));
+    return sql ? plan(sql) : null;
+  };
+  return { count: find(/^SELECT count/), page: find(/^(SELECT seq|WITH matches)\b/) };
 }
 
 test('a version 2 catalogue gains the name index in place and keeps its data', async () => {
@@ -493,6 +503,9 @@ test('browsing reads pages off the name index; filtered queries still sort their
     assert.doesNotMatch(plans.page, /samples_name/, JSON.stringify(filter));
     assert.match(plans.page, sorts, JSON.stringify(filter));
   }
+  // A search with its slower word check reads the samples once, not twice.
+  assert.equal(queryPlans(catalogue, { q: 'nothing matches this' }).count, null);
+  assert.notEqual(queryPlans(catalogue, { q: 'cm' }).count, null);
   // Other orders are untouched.
   assert.match(queryPlans(catalogue, { sort: 'bpm' }).page, sorts);
   catalogue.close();

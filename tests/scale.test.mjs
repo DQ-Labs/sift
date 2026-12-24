@@ -88,6 +88,8 @@ test(`sample queries over ${sampleCount.toLocaleString()} samples each answer in
     { q: 'dust' },
     { q: 'warm pad 12' },
     { q: 'warmpad' },
+    { q: 'packs' },
+    { q: 'warmpad', page: 400 },
     { q: 'nothing matches this' },
     { type: 'Melodic', bpm: 'mid' },
     { bpm: 'unknown', sort: 'duration' },
