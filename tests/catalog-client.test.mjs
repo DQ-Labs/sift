@@ -71,6 +71,8 @@ test('the client keeps only a bounded cache and preserves decoded waveforms', as
   assert.ok(client.sampleById('s7'), 'combination results are hydrated');
   const combinationCall = calls.find(call => Array.isArray(call) && call[0] === 'combination');
   assert.deepEqual(Object.keys(combinationCall[1]).sort(), ['index', 'key', 'source', 'sync', 'tempo', 'tracks', 'variety']);
+  await client.combination({ source: '', tracks: [], tempo: 100, sync: true, key: null, variety: 1, recent: ['s1'] });
+  assert.deepEqual(calls.filter(call => Array.isArray(call) && call[0] === 'combination').at(-1)[1].recent, ['s1']);
   assert.equal(calls[0], 'library');
 });
 
