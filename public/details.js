@@ -44,13 +44,20 @@ function conflictStatus(conflict) {
   if (conflict.resolved) return 'Your correction is in use.';
   if (conflict.kind === 'relative-key') return 'These keys share the same notes, so either one fits. The filename label is kept, and this does not count as a conflict.';
   if (conflict.kind === 'half-double') return 'These tempos share the same beat, so either one fits. The filename label is kept, and this does not count as a conflict.';
+  if (conflict.kind === 'length-fits') return 'The sample lasts a whole number of bars at the filename tempo, so that tempo is trusted, and this does not count as a conflict.';
   return 'The filename label is kept. Choose a value below or enter your own.';
 }
+
+const kindLabels = {
+  'relative-key': ' · relative major/minor',
+  'half-double': ' · half/double tempo',
+  'length-fits': ' · length fits the filename'
+};
 
 function conflictCard([field, conflict]) {
   const tempo = field === 'bpm';
   const unit = tempo ? ' BPM' : '';
-  const kind = conflict.kind === 'relative-key' ? ' · relative major/minor' : conflict.kind === 'half-double' ? ' · half/double tempo' : '';
+  const kind = kindLabels[conflict.kind] || '';
   const heading = isHarmless(conflict) ? 'difference' : 'disagreement';
   const what = tempo ? 'BPM' : 'key';
   return `<div class="metadata-conflict${isHarmless(conflict) ? ' harmless' : ''}"><strong>${tempo ? 'Tempo' : 'Key'} ${heading}${conflict.resolved ? ' · manually resolved' : ''}</strong>`

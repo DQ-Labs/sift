@@ -74,9 +74,10 @@ export function matchedAudition(sample, settings) {
 export const octaveCost = 1;
 
 // Ways a filename and the audio can disagree without changing how a sample
-// fits: relative keys share their notes, and tempos an octave apart share a
-// beat grid. Sample details still shows them.
-const harmlessKinds = new Set(['relative-key', 'half-double']);
+// fits: relative keys share their notes, tempos an octave apart share a beat
+// grid, and a clip whose length fits the filename's tempo shows that the audio
+// estimate is the wrong one. Sample details still shows them.
+const harmlessKinds = new Set(['relative-key', 'half-double', 'length-fits']);
 
 export const isHarmless = conflict => harmlessKinds.has(conflict.kind);
 
@@ -100,9 +101,9 @@ export function combinationCost(sample, { tempo, key = null }) {
   let cost = tempoCost(sample, tempo);
   cost += pitch.status === 'unknown' ? 8 : Math.abs(pitch.semitones) * .7;
   if (sample.bpmSource === 'filename-hint') cost += 2;
-  for (const field of ['bpm', 'key']) {
-    if (needsReview(sample.conflicts?.[field]) && (field === 'bpm' || key)) cost += 2;
-  }
+  // A key conflict costs nothing. The filename's key is in use, and the audio
+  // estimate is often wrong for a single part with only a few notes.
+  if (needsReview(sample.conflicts?.bpm)) cost += 2;
   return cost;
 }
 
