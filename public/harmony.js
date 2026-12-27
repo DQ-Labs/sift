@@ -73,6 +73,19 @@ export function matchedAudition(sample, settings) {
 // prefer a sample at the session's own tempo, not enough to rule the other out.
 export const octaveCost = 1;
 
+// Ways a filename and the audio can disagree without changing how a sample
+// fits: relative keys share their notes, and tempos an octave apart share a
+// beat grid. Sample details still shows them.
+const harmlessKinds = new Set(['relative-key', 'half-double']);
+
+export const isHarmless = conflict => harmlessKinds.has(conflict.kind);
+
+// Whether a disagreement is still open and could put a sample out of time or
+// out of key.
+export function needsReview(conflict) {
+  return Boolean(conflict) && !conflict.resolved && !isHarmless(conflict);
+}
+
 function tempoCost(sample, tempo) {
   if (!(sample.bpm > 0)) return 4;
   const { rate, octaves } = tempoMatch(sample.bpm, tempo);
@@ -88,8 +101,7 @@ export function combinationCost(sample, { tempo, key = null }) {
   cost += pitch.status === 'unknown' ? 8 : Math.abs(pitch.semitones) * .7;
   if (sample.bpmSource === 'filename-hint') cost += 2;
   for (const field of ['bpm', 'key']) {
-    const conflict = sample.conflicts?.[field];
-    if (conflict && !conflict.resolved && (field === 'bpm' || key)) cost += 2;
+    if (needsReview(sample.conflicts?.[field]) && (field === 'bpm' || key)) cost += 2;
   }
   return cost;
 }
@@ -108,7 +120,7 @@ export const loopTolerance = seconds => Math.min(.08, Math.max(.02, seconds * .0
 export function loopBars(sample) {
   const { bpm, duration } = sample || {};
   if (!(bpm > 0) || !(duration > 0) || sample.bpmSource === 'filename-hint') return null;
-  if (sample.conflicts?.bpm && !sample.conflicts.bpm.resolved) return null;
+  if (needsReview(sample.conflicts?.bpm)) return null;
   const bar = 4 * 60 / bpm;
   return loopBarCounts.find(bars => Math.abs(duration - bars * bar) <= loopTolerance(bars * bar)) ?? null;
 }

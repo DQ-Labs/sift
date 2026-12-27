@@ -322,7 +322,7 @@ test('counts, references and combination candidates come from the catalogue', as
   assert.equal(counts.real, 588);
   assert.equal(counts.missing, 1);
   assert.equal(counts.invalid, 1);
-  assert.equal(counts.conflicts, samples.filter(s => s.conflicts.bpm).length);
+  assert.equal(counts.conflicts, samples.filter(s => s.conflicts.bpm?.kind === 'different').length);
   assert.equal(Object.values(counts.byRoot).reduce((sum, n) => sum + n, 0), 588);
   const candidates = catalogue.combinationCandidates('');
   assert.equal(candidates.length, 586);

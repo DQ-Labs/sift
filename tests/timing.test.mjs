@@ -38,6 +38,7 @@ test('unknown, disputed and unsynced BPM never silently assert an automatic beat
     assert.equal(plan(2,track(0,'bar'),s,settings).events.length,4,'explicit repetition remains available');
   }
   assert.equal(plan(2,track(),{...sample,conflicts:{bpm:{resolved:true}}}).events.length,4);
+  assert.equal(plan(2,track(),{...sample,conflicts:{bpm:{kind:'half-double',resolved:false}}}).events.length,4);
   // An octave from the session tempo shares its beat grid, synced or not.
   for(const bpm of [60,240])assert.equal(plan(2,track(),{...sample,bpm},{...settings,sync:false}).events.length,4);
   assert.equal(plan(.3,track(),{...sample,bpm:null}).padded,true);

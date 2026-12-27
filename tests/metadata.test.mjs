@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { effectiveMetadata, classification, refreshSampleMetadata } from '../lib/metadata.mjs';
+import { needsReview } from '../public/harmony.js';
 
 test('explicit pack labels survive conflicting estimates, manual choices survive reanalysis',()=>{
   const sample={filename:'Cymatics - Carota Drum Loop - 140 BPM.wav',analysis:{status:'done',bpm:92.6,key:null}};
@@ -12,11 +13,25 @@ test('explicit pack labels survive conflicting estimates, manual choices survive
   sample.overrides={bpm:null,key:null};assert.equal(effectiveMetadata(sample).bpm,null);
   delete sample.overrides;assert.equal(effectiveMetadata(sample).bpm,140);
 });
-test('small tempo drift and enharmonic spelling do not create conflicts; relative keys do',()=>{
+test('small tempo drift and enharmonic spelling are not recorded; relative keys are',()=>{
   const sample={filename:'Intro - 95 BPM D# Maj.wav',analysis:{status:'done',bpm:95.8,key:'Eb maj'}};
   assert.deepEqual(effectiveMetadata(sample).conflicts,{});assert.equal(effectiveMetadata(sample).key,'D# maj');
   sample.filename='Omega Vocal Chop 17 - 125 BPM E Min.wav';sample.analysis={status:'done',bpm:83.4,key:'G maj'};
   const m=effectiveMetadata(sample);assert.equal(m.bpm,125);assert.equal(m.key,'E min');assert.equal(m.conflicts.key.kind,'relative-key');
+});
+test('only a disagreement that changes how a sample fits needs review', () => {
+  const conflicts = (bpm, key) => effectiveMetadata({ filename: 'Synth 140 BPM Am.wav', analysis: { status: 'done', bpm, key } }).conflicts;
+  for (const bpm of [70, 71, 280, 284]) {
+    assert.equal(conflicts(bpm, 'A min').bpm.kind, 'half-double', String(bpm));
+    assert.equal(needsReview(conflicts(bpm, 'A min').bpm), false, String(bpm));
+  }
+  // Too far from an octave to be the same beat.
+  for (const bpm of [93.3, 72.7, 210]) assert.equal(needsReview(conflicts(bpm, 'A min').bpm), true, String(bpm));
+  assert.equal(needsReview(conflicts(140, 'C maj').key), false);
+  assert.equal(needsReview(conflicts(140, 'A maj').key), true);
+  assert.equal(needsReview(conflicts(140, 'E min').key), true);
+  assert.equal(needsReview({ kind: 'different', resolved: true }), false);
+  assert.equal(needsReview(undefined), false);
 });
 test('bare numbers remain weak hints and analysis fills missing metadata',()=>{
   const sample={filename:'take_120.wav',analysis:{status:'done',bpm:93,key:'Bb min'}};

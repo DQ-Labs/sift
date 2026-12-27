@@ -1,5 +1,6 @@
 // Sample details: analysis evidence, metadata conflicts and BPM/key corrections.
 import { api } from './api.js';
+import { isHarmless } from './harmony.js';
 import { $, escape, toast, metadataSource } from './ui.js';
 import { state, catalog, sampleById } from './state.js';
 import { isMixActive, refreshPreviewMetadata, stopMix } from './player.js';
@@ -39,14 +40,21 @@ function evidence(sample) {
     + audioEvidence(sample);
 }
 
+function conflictStatus(conflict) {
+  if (conflict.resolved) return 'Your correction is in use.';
+  if (conflict.kind === 'relative-key') return 'These keys share the same notes, so either one fits. The filename label is kept, and this does not count as a conflict.';
+  if (conflict.kind === 'half-double') return 'These tempos share the same beat, so either one fits. The filename label is kept, and this does not count as a conflict.';
+  return 'The filename label is kept. Choose a value below or enter your own.';
+}
+
 function conflictCard([field, conflict]) {
   const tempo = field === 'bpm';
   const unit = tempo ? ' BPM' : '';
   const kind = conflict.kind === 'relative-key' ? ' · relative major/minor' : conflict.kind === 'half-double' ? ' · half/double tempo' : '';
-  const status = conflict.resolved ? 'Your correction is in use.' : 'The filename label is kept. Choose a value below or enter your own.';
+  const heading = isHarmless(conflict) ? 'difference' : 'disagreement';
   const what = tempo ? 'BPM' : 'key';
-  return `<div class="metadata-conflict"><strong>${tempo ? 'Tempo' : 'Key'} disagreement${conflict.resolved ? ' · manually resolved' : ''}</strong>`
-    + `<p>Filename: ${escape(conflict.label)}${unit} · Audio: ${escape(conflict.estimate)}${unit}${kind}</p><p>${status}</p>`
+  return `<div class="metadata-conflict${isHarmless(conflict) ? ' harmless' : ''}"><strong>${tempo ? 'Tempo' : 'Key'} ${heading}${conflict.resolved ? ' · manually resolved' : ''}</strong>`
+    + `<p>Filename: ${escape(conflict.label)}${unit} · Audio: ${escape(conflict.estimate)}${unit}${kind}</p><p>${conflictStatus(conflict)}</p>`
     + `<div><button type="button" class="button small" data-metadata-field="${field}" data-metadata-value="label">Use filename ${what}</button>`
     + `<button type="button" class="button small" data-metadata-field="${field}" data-metadata-value="estimate">Use audio ${what}</button></div></div>`;
 }

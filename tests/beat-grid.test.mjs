@@ -119,6 +119,7 @@ test('loops are whole 1, 2, 4 or 8 bars at a trusted tempo, within the shared to
   assert.equal(at(8, { bpmSource: 'filename-hint' }), null);
   assert.equal(at(8, { conflicts: { bpm: { resolved: false } } }), null);
   assert.equal(at(8, { conflicts: { bpm: { resolved: true } } }), 4);
+  assert.equal(at(8, { conflicts: { bpm: { kind: 'half-double', resolved: false } } }), 4);
   assert.equal(loopBars({ bpm: null, duration: 8 }), null);
   assert.equal(loopBars({ bpm: 120, duration: null }), null);
 });

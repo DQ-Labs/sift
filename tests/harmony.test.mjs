@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseKey, sameScaleKeys, pitchPlan, renderPlan, chooseCombination, varietyPool, clampVariety, matchedAudition } from '../public/harmony.js';
+import { combinationCost, parseKey, sameScaleKeys, pitchPlan, renderPlan, chooseCombination, varietyPool, clampVariety, matchedAudition } from '../public/harmony.js';
 import { normalizeWorkspace } from '../public/workspace.js';
 
 test('key matching uses the shortest scale transposition and preserves major/minor', () => {
@@ -138,4 +138,13 @@ test('a key shares its notes with its relative major or minor', () => {
   assert.deepEqual(sameScaleKeys('Eb maj'), ['D# maj', 'C min']);
   assert.deepEqual(sameScaleKeys('C# min'), ['C# min', 'E maj']);
   assert.deepEqual(sameScaleKeys('not a key'), []);
+});
+
+test('relative keys and half or double tempos do not hold a sample back in rerolls', () => {
+  const settings = { tempo: 140, sync: true, key: 'A min' };
+  const sample = { bpm: 140, key: 'A min', bpmSource: 'filename' };
+  const cost = conflicts => combinationCost({ ...sample, conflicts }, settings);
+  assert.equal(cost({ bpm: { kind: 'half-double', resolved: false }, key: { kind: 'relative-key', resolved: false } }), cost({}));
+  assert.equal(cost({ bpm: { kind: 'different', resolved: false } }), cost({}) + 2);
+  assert.equal(cost({ key: { kind: 'different', resolved: false } }), cost({}) + 2);
 });
