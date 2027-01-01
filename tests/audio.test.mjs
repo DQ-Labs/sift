@@ -18,6 +18,32 @@ test('numeric tempo hints exclude attached text, technical units and conflicting
   assert.deepEqual(tempoHintFromName('take_120_120.wav'), { bpm: 120, explicit: false });
   assert.deepEqual(tempoHintFromName('take_120bpm_140bpm.wav'), { bpm: null, explicit: false });
 });
+test('sound types are read from words run together with others or with numbers', () => {
+  const expected = {
+    Drums: ['Kick01', 'HiHat3', 'OpenHat', 'DrumLoop_120bpm', '808Kick'],
+    Bass: ['BassLoop 90', 'Bass808', '808s_C', 'TR-808 Bass'],
+    Melodic: ['SynthLoop_Cmin'],
+    Texture: ['FXRiser02'],
+    Other: ['What Monkey', 'MonkeyBiz', 'TR808_01']
+  };
+  for (const [type, names] of Object.entries(expected)) {
+    for (const name of names) assert.equal(tagsFromName(`${name}.wav`).type, type, name);
+  }
+});
+test('a tempo joined to other text counts only when it says bpm', () => {
+  assert.deepEqual(tempoHintFromName('Loop120bpm_F#m.wav'), { bpm: 120, explicit: true });
+  assert.deepEqual(tempoHintFromName('120BPMLoop.wav'), { bpm: 120, explicit: true });
+  assert.deepEqual(tempoHintFromName('Loop120.wav'), { bpm: null, explicit: false });
+});
+test('short minor keys are told apart from ordinary words', () => {
+  const keys = {
+    'VOX_Am_140': 'A min', 'Guitar Am': 'A min', 'KSHMR_Synth_120_Nights_Am': 'A min', 'Reese_Fm': 'F min',
+    'pad_cm_120': 'C min', 'Loop_F#m': 'F# min', 'Bbm Keys': 'Bb min', 'Where I Am_Cmin': 'C min'
+  };
+  for (const [name, key] of Object.entries(keys)) assert.equal(tagsFromName(`${name}.wav`).key, key, name);
+  const words = ['Where I Am', 'Where_I_Am_120', 'Pick Em Up', 'Pick Em Up 120bpm', 'FM_Bass_01', 'fm_bass', 'Drums_CM_120'];
+  for (const name of words) assert.equal(tagsFromName(`${name}.wav`).key, null, name);
+});
 test('synthesized demo is valid audible PCM and waveform matches its samples', () => {
   for (const type of ['Drums','Bass','Melodic','Texture']) {
     const {buffer,peaks,duration} = makeDemo(type,0);

@@ -43,7 +43,8 @@ export function syntheticSamples(count, { seed = 1, roots = ['/library/One', '/l
     const isDemo = i < demo;
     const root = isDemo ? undefined : roots[i % roots.length];
     const conflictRoll = random();
-    const conflicts = conflictRoll < .1 ? { bpm: { label: 120, estimate: 60, kind: 'half-double', resolved: false } }
+    const conflicts = conflictRoll < .07 ? { bpm: { label: 120, estimate: 97, kind: 'different', resolved: false } }
+      : conflictRoll < .1 ? { bpm: { label: 120, estimate: 60, kind: 'half-double', resolved: false } }
       : conflictRoll < .15 ? { key: { label: 'A min', estimate: 'C maj', kind: 'relative-key', resolved: true } } : {};
     const bpmRoll = random();
     const filename = `${name}.wav`;
@@ -74,7 +75,7 @@ export function syntheticSamples(count, { seed = 1, roots = ['/library/One', '/l
 export function referenceFilter(samples, favorites, { source = '', view = 'all', q = '', type = '', bpm = '', key = '', conflicts = false, sort = 'name' } = {}) {
   const real = samples.filter(s => !s.demo);
   const fromSource = source === 'demo' ? samples.filter(s => s.demo) : source ? samples.filter(s => s.root === source) : real.length ? real : samples;
-  const hasConflict = sample => Object.values(sample.conflicts || {}).some(c => !c.resolved);
+  const hasConflict = sample => Object.values(sample.conflicts || {}).some(c => !c.resolved && c.kind === 'different');
   const words = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   // A key and its relative major or minor share a major scale.
   const majorScale = name => {

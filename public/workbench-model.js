@@ -34,9 +34,9 @@ export function findSetByName(sets, name) {
 
 // A prefetched reroll candidate stays valid while everything that fed
 // chooseCombination is unchanged. Volume, mute and solo do not affect it.
-export function candidateContext({ source, settings, variety, tracks }, index) {
+export function candidateContext({ source, settings, variety, tracks, recent = [] }, index) {
   const layers = tracks.map(track => [track.id, track.type, track.locked]);
-  return JSON.stringify([source || '', settings.tempo, settings.sync, settings.key, clampVariety(variety), layers, index]);
+  return JSON.stringify([source || '', settings.tempo, settings.sync, settings.key, clampVariety(variety), layers, recent, index]);
 }
 
 // How an audition is matched to the session, for the preview line: the
@@ -111,6 +111,12 @@ export function rememberRoll(history, tracks, limit = rollLimit) {
   const count = history.count + 1;
   const rolls = [...history.rolls, { number: count, layers }].slice(-limit);
   return { rolls, index: rolls.length - 1, count };
+}
+
+// Every sample in the history, newest roll first, for rerolls to steer around.
+export function recentSamples(history) {
+  const ids = [...history.rolls].reverse().flatMap(roll => roll.layers.map(layer => layer.id));
+  return [...new Set(ids.filter(Boolean))];
 }
 
 // The workbench after going back to `roll`. Locked layers keep their sample,

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   candidateContext, changedLayers, cycleOffset, emptyRollHistory, findSetByName, forgetInRolls, layerForSample,
-  matchText, nextBarTime, rememberRoll, restoreRoll, rollLimit, timestampedSetName, varietyLabel
+  matchText, nextBarTime, recentSamples, rememberRoll, restoreRoll, rollLimit, timestampedSetName, varietyLabel
 } from '../public/workbench-model.js';
 
 test('variety labels cover the whole range and tolerate bad values', () => {
@@ -32,9 +32,18 @@ test('prefetched candidates expire when anything that feeds the choice changes',
     { ...base, settings: { ...base.settings, tempo: 93 } },
     { ...base, variety: .6 },
     { ...base, source: 'demo' },
+    { ...base, recent: ['b'] },
     { ...base, tracks: [{ ...base.tracks[0], locked: true }] }
   ]) assert.notEqual(candidateContext(changed, 0), context);
   assert.notEqual(candidateContext(base, 1), context);
+});
+
+test('recent samples are listed once each, newest roll first', () => {
+  const layer = id => ({ id, type: 'Bass' });
+  assert.deepEqual(recentSamples(emptyRollHistory()), []);
+  let history = emptyRollHistory();
+  for (const ids of [['a', 'x'], ['b', 'x'], ['a', null], ['c', 'y']]) history = rememberRoll(history, ids.map(layer));
+  assert.deepEqual(recentSamples(history), ['c', 'y', 'a', 'b', 'x']);
 });
 
 test('added samples fill an empty layer, then a same-type layer, never a locked one', () => {

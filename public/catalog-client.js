@@ -122,8 +122,9 @@ export class CatalogClient {
     this.prune();
   }
 
-  async combination({ source, tracks, tempo, sync, key, variety, index = null }) {
+  async combination({ source, tracks, tempo, sync, key, variety, recent, index = null }) {
     const body = { source: source || '', tracks, tempo, sync, key, variety };
+    if (recent?.length) body.recent = recent;
     if (index !== null) body.index = index;
     const result = await this.request('combination', body);
     await this.hydrate(result.tracks.map(track => track.id));

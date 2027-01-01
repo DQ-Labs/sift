@@ -2,7 +2,7 @@
 import { api } from './api.js';
 import { pageSize } from './catalog-client.js';
 import { normalizeWorkspace } from './workspace.js';
-import { noteNames, sameScaleKeys } from './harmony.js';
+import { needsReview, noteNames, sameScaleKeys } from './harmony.js';
 import { $, icon, escape, colors, toast, formatTime, metadataSource, displayName, plural } from './ui.js';
 import { state, catalog, sampleById } from './state.js';
 import { audition, drawAll, preview, updatePreviewControls } from './player.js';
@@ -108,7 +108,7 @@ function keyCell(sample) {
 
 function conflictMarker(sample, field) {
   const conflict = sample.conflicts?.[field];
-  if (!conflict || conflict.resolved) return '';
+  if (!needsReview(conflict)) return '';
   const label = field === 'bpm' ? 'Tempo' : 'Key';
   return ` <span class="conflict-marker" title="Filename: ${escape(conflict.label)}; audio: ${escape(conflict.estimate)}. Review in Sample details." aria-label="${label} conflict">!</span>`;
 }

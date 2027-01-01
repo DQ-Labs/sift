@@ -6,7 +6,7 @@ import { mixScale, encodeWav } from './export-audio.js';
 import { $, icon, escape, colors, toast, saveFile, displayName } from './ui.js';
 import { state, catalog, sampleById, currentSettings, snapshot, applyWorkspace } from './state.js';
 import {
-  candidateContext, changedLayers, findSetByName, forgetInRolls, layerForSample, rememberRoll, restoreRoll,
+  candidateContext, changedLayers, findSetByName, forgetInRolls, layerForSample, recentSamples, rememberRoll, restoreRoll,
   tempoFeel, timestampedSetName, varietyLabel
 } from './workbench-model.js';
 import {
@@ -212,11 +212,17 @@ let prefetchToken = 0;
 let rollToken = 0;
 
 function combinationRequest(index = null) {
-  return { source: state.source, tracks: state.tracks, ...currentSettings(), variety: state.variety, index };
+  return { source: state.source, tracks: state.tracks, ...currentSettings(), variety: state.variety, recent: recentSamples(state.rollHistory), index };
 }
 
 function contextFor(index) {
-  return candidateContext({ source: state.source, settings: currentSettings(), variety: state.variety, tracks: state.tracks }, index);
+  return candidateContext({
+    source: state.source,
+    settings: currentSettings(),
+    variety: state.variety,
+    tracks: state.tracks,
+    recent: recentSamples(state.rollHistory)
+  }, index);
 }
 
 // Applies the chosen samples to the current layers. Levels, mute, solo and
